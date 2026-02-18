@@ -1,0 +1,5 @@
+main.exe
+*.obj
+*.res
+*.pdb
+*.ilk
