@@ -3,3 +3,5 @@ main.exe
 *.res
 *.pdb
 *.ilk
+/vendored
+/build
