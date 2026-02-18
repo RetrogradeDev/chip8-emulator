@@ -230,8 +230,8 @@ void execute(struct Chip8 *chip8, uint16_t instruction) {
         case 0xD000:
             // Draw a sprite at coordinate (VX, VY) that has a width of 8 pixels and a height of N pixels. Each row of 8 pixels is read as bit-coded starting from memory location I
             // Set VF to 1 if any screen pixels are flipped from set to unset when the sprite is drawn, and to 0 if that doesn't happen
-            uint16_t x = chip8->V[x] % 64; // Get the X coordinate and wrap it around the screen width
-            uint16_t y = chip8->V[y] % 32; // Get the Y coordinate and wrap it around the screen height
+            uint16_t x_coord = chip8->V[x] % 64; // Get the X coordinate and wrap it around the screen width
+            uint16_t y_coord = chip8->V[y] % 32; // Get the Y coordinate and wrap it around the screen height
             chip8->V[0xF] = 0; // Clear the collision flag
 
             for (int row = 0; row < n; row++) {
@@ -240,7 +240,7 @@ void execute(struct Chip8 *chip8, uint16_t instruction) {
 
                 for (int col = 0; col < 8; col++) {
                     // Clip the sprite to the screen boundaries
-                    if (x + col >= 64 || y + row >= 32) {
+                    if (x_coord + col >= 64 || y_coord + row >= 32) {
                         continue;
                     }
 
@@ -248,7 +248,7 @@ void execute(struct Chip8 *chip8, uint16_t instruction) {
                     uint8_t pixel = sprite_byte & (0x80 >> col);
 
                     // Get the current pixel value from the screen buffer
-                    uint8_t screen_pixel = chip8->screen[y * 64 + x + col];
+                    uint8_t screen_pixel = chip8->screen[y_coord * 64 + x_coord + col];
 
                     // If the sprite pixel is 1 and the screen pixel is 0, set the collision flag
                     if (pixel && !screen_pixel) {
@@ -256,7 +256,7 @@ void execute(struct Chip8 *chip8, uint16_t instruction) {
                     }
 
                     // Set the screen pixel to the sprite pixel XOR the current screen pixel
-                    chip8->screen[y * 64 + x + col] ^= pixel;
+                    chip8->screen[y_coord * 64 + x_coord + col] ^= pixel;
                 }
             }
             break;
