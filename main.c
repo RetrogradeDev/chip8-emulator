@@ -29,6 +29,12 @@ uint8_t key_map[16] = {
 };
 
 int main(int argc, char *argv[]) {
+    if (argc < 2) {
+        SDL_Log("Usage: %s <rom>\n", argv[0]);
+        
+        return EXIT_FAILURE;
+    }
+
     SDL_Log("Initializing SDL...\n");
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -57,7 +63,13 @@ int main(int argc, char *argv[]) {
 
     SDL_Log("Chip8 initialized successfully\n");
 
-    load_program(&chip8, "IBM_Logo.ch8");
+    if (!load_program(&chip8, argv[1])) {
+        SDL_Log("Failed to load program: %s\n", SDL_GetError());
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
 
     SDL_Log("Program loaded successfully\n");
 
@@ -78,7 +90,7 @@ int main(int argc, char *argv[]) {
                         case SDL_SCANCODE_SPACE:
                             // Reset the program
                             init_chip8(&chip8);
-                            load_program(&chip8, "IBM_Logo.rom");
+                            load_program(&chip8, argv[1]);
                             break;
                         default:
                             for (int i = 0; i < 16; i++) {

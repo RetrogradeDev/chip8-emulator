@@ -28,7 +28,7 @@ struct Chip8 {
     uint16_t SP; // Stack Pointer, points to the top of the stack
 
     uint16_t stack[16]; // Stack for storing return addresses
-    uint16_t V[16]; // General purpose registers V0 to VF
+    uint8_t V[16]; // General purpose registers V0 to VF
     uint8_t memory[4096]; // Memory
 
     uint8_t delay_timer; // Delay timer
@@ -46,6 +46,16 @@ void init_chip8(struct Chip8 *chip8) {
         chip8->memory[i] = chip8_fontset[i];
     }
 
+    for (int i = 0; i < 16; i++) {
+        chip8->V[i] = 0;
+        chip8->stack[i] = 0;
+        chip8->keyboard[i] = 0;
+    }
+
+    for (int i = 0; i < 64 * 32; i++) {
+        chip8->screen[i] = 0;
+    }
+
     chip8->delay_timer = 0;
     chip8->sound_timer = 0;
     chip8->PC = 0x200; // Programs start at memory location 0x200
@@ -53,13 +63,13 @@ void init_chip8(struct Chip8 *chip8) {
     chip8->SP = 0;
 }
 
-void load_program(struct Chip8 *chip8, const char *filename) {
+bool load_program(struct Chip8 *chip8, const char *filename) {
     FILE *file;
 
     fopen_s(&file, filename, "rb");
     if (file == NULL) {
         fprintf_s(stderr, "Could not open file: %s\n", filename);
-        exit(EXIT_FAILURE);
+        return false;
     }
 
     fseek(file, 0, SEEK_END);
@@ -68,6 +78,8 @@ void load_program(struct Chip8 *chip8, const char *filename) {
 
     fread(chip8->memory + 0x200, 1, file_size, file);
     fclose(file);
+
+    return true;
 }
 
 void key_down(struct Chip8 *chip8, uint8_t key) {
@@ -106,9 +118,6 @@ void execute(struct Chip8 *chip8, uint16_t instruction) {
     uint16_t n = instruction & 0x000F; // Get the last 4 bits (nibble)
     uint16_t nn = instruction & 0x00FF; // Get the last 8 bits (byte)
     uint16_t nnn = instruction & 0x0FFF; // Get the last 12 bits (address)
-
-    printf("Instruction: 0x%04X\n", instruction);
-    printf("Opcode: 0x%04X, x: %d, y: %d, n: %d, nn: %d, nnn: %d\n", opcode, x, y, n, nn, nnn);
 
     switch (opcode) {
         case 0x0000:
@@ -192,38 +201,29 @@ void execute(struct Chip8 *chip8, uint16_t instruction) {
                     chip8->V[x] ^= chip8->V[y];
                     break;
                 case 0x4: // Add VY to VX. Set VF to 1 if there's a carry, and to 0 if there isn't
-                    if (chip8->V[x] + chip8->V[y] > 255) {
-                        chip8->V[0xF] = 1; // Set carry flag
-                    } else {
-                        chip8->V[0xF] = 0; // Clear carry flag
-                    }
+                    uint8_t carry = (chip8->V[x] + chip8->V[y] > 255) ? 1 : 0;
                     chip8->V[x] += chip8->V[y];
+                    chip8->V[0xF] = carry;
                     break;
                 case 0x5: // Subtract VY from VX. Set VF to 0 if there's a borrow, and 1 if there isn't
-                    if (chip8->V[x] < chip8->V[y]) {
-                        chip8->V[0xF] = 0; // Set borrow flag
-                    } else {
-                        chip8->V[0xF] = 1; // Clear borrow flag
-                    }
+                    uint8_t not_borrow = (chip8->V[x] >= chip8->V[y]) ? 1 : 0;
                     chip8->V[x] -= chip8->V[y];
+                    chip8->V[0xF] = not_borrow;
                     break;
                 case 0x7: // Set VX to VY minus VX. Set VF to 0 if there's a borrow, and 1 if there isn't
-                    if (chip8->V[y] < chip8->V[x]) {
-                        chip8->V[0xF] = 0; // Set borrow flag
-                    } else {
-                        chip8->V[0xF] = 1; // Clear borrow flag
-                    }
+                    uint8_t not_borrow2 = (chip8->V[y] >= chip8->V[x]) ? 1 : 0;
                     chip8->V[x] = chip8->V[y] - chip8->V[x];
+                    chip8->V[0xF] = not_borrow2;
                     break;
                 case 0x6:
-                    // Set VX to the value of VY, shift VX one bit to the right, and set VF to 1 if the bit that was shifted out is 1, and to 0 if it isn't
-                    chip8->V[0xF] = chip8->V[x] & 0x1; // Get the least significant bit of VX and set it to VF
-                    chip8->V[x] >>= 1; // Shift VX one bit to the right
+                    uint8_t lsb = chip8->V[x] & 0x1;
+                    chip8->V[x] >>= 1;
+                    chip8->V[0xF] = lsb;
                     break;
                 case 0xE:
-                    // Set VX to the value of VY, shift VX one bit to the left, and set VF to 1 if the bit that was shifted out is 1, and to 0 if it isn't
-                    chip8->V[0xF] = (chip8->V[x] & 0x80) >> 7; // Get the most significant bit of VX and set it to VF
-                    chip8->V[x] <<= 1; // Shift VX one bit to the left
+                    uint8_t msb = (chip8->V[x] & 0x80) >> 7;
+                    chip8->V[x] <<= 1;
+                    chip8->V[0xF] = msb;
                     break;
             }
         
@@ -346,6 +346,7 @@ void execute(struct Chip8 *chip8, uint16_t instruction) {
                     printf("Unknown opcode: 0x%04X\n", instruction);
                     break;
             }
+            break;
                 
 
         default:
