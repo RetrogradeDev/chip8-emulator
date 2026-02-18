@@ -262,18 +262,17 @@ void execute(struct Chip8 *chip8, uint16_t instruction) {
                     }
 
                     // Get the current pixel value from the sprite byte
-                    uint8_t pixel = sprite_byte & (0x80 >> col);
+                    uint8_t pixel = (sprite_byte >> (7 - col)) & 0x1;
 
-                    // Get the current pixel value from the screen buffer
-                    uint8_t screen_pixel = chip8->screen[y_coord * 64 + x_coord + col];
+                    if (pixel == 1) {
+                        // Check if the screen pixel is already set
+                        if (chip8->screen[(y_coord + row) * 64 + (x_coord + col)] == 1) {
+                            chip8->V[0xF] = 1; // Set collision flag
+                        }
 
-                    // If the sprite pixel is 1 and the screen pixel is 0, set the collision flag
-                    if (pixel && !screen_pixel) {
-                        chip8->V[0xF] = 1;
+                        // XOR the pixel value with the screen pixel
+                        chip8->screen[(y_coord + row) * 64 + (x_coord + col)] ^= 1;
                     }
-
-                    // Set the screen pixel to the sprite pixel XOR the current screen pixel
-                    chip8->screen[y_coord * 64 + x_coord + col] ^= pixel;
                 }
             }
             break;
